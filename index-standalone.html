@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="Mobile εφαρμογή αναζήτησης υπηρεσιών βιομηχανικής συντήρησης και υποβολής αιτημάτων τεχνικής υποστήριξης.">
+  <title>INDUSTRIA — Τεχνική Υποστήριξη</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Crect width=%2240%22 height=%2240%22 rx=%2210%22 fill=%22%231d4ed8%22/%3E%3Cpath d=%22M5 31V13l8 5v-8l9 5V7l13 7v17H5Z%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222%22/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
+:root {
+  --primary: #1d4ed8;
+  --primary-dark: #1e40af;
+  --primary-soft: #eff6ff;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --surface: #ffffff;
+  --background: #f8fafc;
+  --soft: #f1f5f9;
+  --line: #e2e8f0;
+  --success: #0f9f6e;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --radius: 16px;
+  --shadow: 0 12px 32px rgba(15, 23, 42, .07);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-width: 320px;
+  color: var(--ink);
+  background: var(--background);
+  font-family: 'DM Sans', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid rgba(29, 78, 216, .22);
+  outline-offset: 2px;
+}
+h1, h2, h3, p { margin-top: 0; }
+.app-shell { min-height: 100vh; overflow: clip; }
+
+/* Compact, touch-friendly app header */
+.topbar {
+  min-height: 64px;
+  padding: 9px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255,255,255,.97);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(12px);
+}
+.brand { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-mark { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; background: var(--primary); border-radius: 11px; }
+.brand-mark svg { width: 25px; height: 25px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.brand-copy, .footer-brand > span:last-child { display: flex; flex-direction: column; line-height: 1.05; }
+.brand-copy strong { font-family: Manrope, sans-serif; font-size: 14px; font-weight: 800; letter-spacing: 1.15px; }
+.brand-copy small { color: var(--muted); font-size: 8px; letter-spacing: 1.8px; margin-top: 4px; font-weight: 700; }
+.desktop-nav { display: none; }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.availability { display: none; }
+.availability-dot, .map-live-dot { width: 8px; height: 8px; flex: 0 0 8px; display: inline-block; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px rgba(15,159,110,.10); }
+.header-cta {
+  min-height: 42px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--primary);
+  padding: 0 13px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.header-cta span { margin-left: 5px; font-size: 15px; }
+.header-cta:active, .button:active { transform: scale(.985); }
+
+.page { display: none; animation: pageIn .22s ease both; }
+.page.active { display: block; }
+.page[hidden] { display: none !important; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Home */
+.hero-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px 18px 26px;
+  background: #fff;
+}
+.hero-copy { width: 100%; position: relative; z-index: 2; }
+.eyebrow { font-size: 9px; letter-spacing: 1.55px; line-height: 1.5; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.eyebrow-line { display: inline-block; width: 22px; height: 2px; background: var(--primary); border-radius: 2px; }
+.eyebrow-dark { color: #64748b; }
+.hero-copy h1 {
+  margin: 15px 0 13px;
+  font-family: Manrope, sans-serif;
+  font-size: clamp(36px, 10vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -1.9px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.hero-copy h1 span, .section-heading h2 span, .page-intro h1 span, .confirmation-card h1 span { color: var(--primary); }
+.hero-description { max-width: 500px; color: #475569; line-height: 1.7; font-size: 14px; margin-bottom: 20px; }
+.hero-actions { display: grid; grid-template-columns: 1fr; gap: 9px; }
+.button {
+  min-height: 48px;
+  border-radius: 11px;
+  padding: 0 17px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.button span { font-size: 17px; font-weight: 500; }
+.button-large { min-height: 52px; padding: 0 19px; }
+.button-primary { color: #fff; background: var(--primary); border-color: var(--primary); box-shadow: 0 5px 13px rgba(29,78,216,.14); }
+.button-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.button-quiet { color: var(--primary); background: #fff; border-color: var(--line); }
+.button-quiet:hover { background: var(--primary-soft); }
+.button-outline { background: #fff; color: var(--primary); border-color: #bfdbfe; white-space: normal; }
+.button-outline:hover { background: var(--primary-soft); border-color: #93c5fd; }
+.button-block { width: 100%; }
+.button:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+.hero-proof { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 22px; padding: 14px 12px; background: var(--background); border: 1px solid var(--line); border-radius: 13px; }
+.proof-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.proof-item strong { font-family: Manrope, sans-serif; color: var(--primary); font-size: 19px; letter-spacing: -.5px; white-space: nowrap; }
+.proof-item span { color: var(--muted); font-size: 8px; line-height: 1.4; }
+.proof-divider { width: 1px; height: 27px; flex: 0 0 1px; background: var(--line); }
+.hero-visual {
+  position: relative;
+  min-height: 218px;
+  width: 100%;
+  margin: 0;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1px solid #dbeafe;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: none;
+}
+.visual-grid { position: absolute; inset: 0; opacity: .35; background-image: linear-gradient(rgba(37,99,235,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(37,99,235,.10) 1px, transparent 1px); background-size: 24px 24px; mask-image: linear-gradient(120deg, black, transparent 88%); }
+.visual-orbit { position: absolute; border: 1px solid rgba(37,99,235,.16); border-radius: 50%; transform: rotate(-25deg); }
+.orbit-one { width: 390px; height: 150px; top: 39px; left: -38px; }
+.orbit-two { width: 390px; height: 150px; top: 60px; left: -38px; }
+.visual-tag { position: absolute; z-index: 3; color: #1e3a8a; display: flex; align-items: center; background: rgba(255,255,255,.9); border: 1px solid rgba(191,219,254,.9); border-radius: 9px; }
+.tag-top { top: 12px; left: 12px; padding: 7px 9px; gap: 7px; font-size: 7px; letter-spacing: .8px; font-weight: 700; }
+.tag-top b { color: var(--success); font-size: 7px; }
+.tag-dot { width: 6px; height: 6px; background: var(--success); border-radius: 50%; }
+.factory-art { position: absolute; left: 10%; right: 10%; top: 19%; bottom: 13%; }
+.factory-sun { position: absolute; right: 16%; top: -4px; width: 47px; height: 47px; border-radius: 50%; background: #bfdbfe; }
+.factory-building { position: absolute; bottom: 20px; background: #93c5fd; border: 1px solid #60a5fa; }
+.building-back { left: 12%; width: 29%; height: 64%; opacity: .75; }
+.building-main { left: 34%; width: 48%; height: 82%; background: #fff; border: 1px solid #60a5fa; }
+.factory-building i { display: inline-block; width: 13%; height: 17%; margin: 10% 3% 0 7%; background: #dbeafe; border: 1px solid #93c5fd; }
+.roofline { position: absolute; left: -1px; right: -1px; top: -10px; height: 10px; background: #60a5fa; clip-path: polygon(0 100%, 16% 0, 100% 0, 100% 100%); }
+.factory-stack { position: absolute; bottom: 20px; width: 10%; background: #60a5fa; z-index: 2; }
+.stack-one { left: 20%; height: 77%; }.stack-two { left: 68%; height: 95%; }
+.factory-stack span { display: block; height: 5px; background: #2563eb; margin-top: 8px; }
+.factory-ground { position: absolute; bottom: 16px; left: 4%; right: 4%; height: 2px; background: #60a5fa; }
+.factory-gear { position: absolute; z-index: 3; color: var(--primary); font-size: 34px; text-shadow: 0 3px 8px rgba(37,99,235,.13); }
+.gear-one { right: 5%; top: 15%; }.gear-two { right: 19%; bottom: 12%; font-size: 24px; }
+.tag-bottom { right: 11px; bottom: 11px; padding: 7px 9px; gap: 7px; }
+.tag-bottom b { display: block; font-size: 8px; letter-spacing: .8px; }.tag-bottom small { display: block; color: var(--muted); font-size: 7px; margin-top: 3px; }
+.pulse-ring { width: 18px; height: 18px; border: 1px solid #93c5fd; background: var(--primary-soft); border-radius: 50%; }
+.visual-index { position: absolute; left: 12px; bottom: 15px; font-size: 7px; letter-spacing: 1px; color: #64748b; font-weight: 700; }
+
+.section-wrap { padding-left: 18px; padding-right: 18px; }
+.home-services { padding-top: 34px; padding-bottom: 34px; }
+.section-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 18px; }
+.section-heading h2 { font-family: Manrope, sans-serif; font-size: 27px; line-height: 1.15; letter-spacing: -1px; color: var(--ink); margin: 8px 0 0; }
+.text-link { border: 0; background: transparent; color: var(--primary); padding: 8px 0; font-size: 12px; line-height: 1.4; font-weight: 700; text-align: left; }
+.service-preview-grid { display: grid; grid-template-columns: 1fr; gap: 11px; }
+.service-preview { min-height: 0; position: relative; padding: 17px; border: 1px solid var(--line); border-radius: 15px; background: #fff; box-shadow: 0 4px 14px rgba(15,23,42,.025); }
+.service-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 13px; font-size: 21px; font-weight: 600; }
+.icon-blue { color: var(--primary); background: var(--primary-soft); }.icon-orange { color: #b45309; background: #fffbeb; }.icon-green { color: var(--success); background: #ecfdf5; }
+.card-kicker { color: var(--muted); font-size: 9px; letter-spacing: 1.1px; line-height: 1.5; font-weight: 700; }
+.service-preview h3 { font-family: Manrope, sans-serif; font-size: 16px; margin: 7px 0 7px; letter-spacing: -.3px; }
+.service-preview p { max-width: 100%; color: var(--muted); font-size: 12px; line-height: 1.65; margin: 0; padding-right: 24px; }
+.card-arrow { position: absolute; right: 15px; bottom: 15px; height: 32px; width: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--primary); font-size: 15px; }
+.dark-cta { position: relative; overflow: hidden; margin: 0 18px 32px; padding: 23px 18px; border-radius: 17px; background: var(--primary-soft); border: 1px solid #dbeafe; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.dark-cta .eyebrow { color: #1e40af; }
+.dark-cta h2 { color: var(--ink); font-family: Manrope, sans-serif; font-size: 23px; line-height: 1.2; margin: 9px 0 0; letter-spacing: -.7px; }
+.dark-cta h2 span { color: var(--primary); }
+.dark-cta .button { width: 100%; }
+.cta-decoration { position: absolute; right: 9px; top: -24px; color: rgba(29,78,216,.07); font-size: 120px; line-height: 1; pointer-events: none; }
+
+/* Services */
+.page-intro { padding: 30px 18px 20px; }
+.page-intro h1 { font-family: Manrope, sans-serif; font-size: clamp(30px, 8vw, 39px); line-height: 1.12; letter-spacing: -1.5px; margin: 10px 0 10px; color: var(--ink); }
+.page-intro p { max-width: 620px; font-size: 13px; line-height: 1.7; color: var(--muted); margin: 0; }
+.services-list { padding: 0 18px; }
+.service-detail { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 10px 12px; padding: 18px 0; border-top: 1px solid var(--line); }
+.detail-number { grid-column: 1; grid-row: 1 / span 2; color: #94a3b8; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 800; padding-top: 3px; }
+.detail-symbol { grid-column: 2; grid-row: 1; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; font-size: 21px; font-weight: 600; }
+.symbol-blue { color: var(--primary); background: var(--primary-soft); }.symbol-orange { color: #b45309; background: #fffbeb; }.symbol-green { color: var(--success); background: #ecfdf5; }
+.detail-content { grid-column: 2; grid-row: 2; }
+.detail-content .card-kicker { margin-bottom: 5px; }
+.detail-content h2 { font-family: Manrope, sans-serif; font-size: 18px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -.5px; }
+.detail-content p { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 0 0 10px; }
+.detail-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-tags span { display: inline-flex; align-items: center; min-height: 27px; padding: 5px 8px; color: #475569; background: var(--soft); border-radius: 7px; font-size: 9px; line-height: 1.25; }
+.service-detail > .button { grid-column: 2; grid-row: 3; justify-self: stretch; width: 100%; margin-top: 3px; }
+.inline-help { margin: 18px 18px 30px; padding: 15px; border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 13px; display: grid; grid-template-columns: 32px 1fr; gap: 9px 10px; align-items: start; }
+.help-icon { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #dbeafe; color: var(--primary); font-weight: 800; }
+.inline-help p { color: #475569; font-size: 11px; line-height: 1.65; margin: 0; }.inline-help p strong { color: var(--ink); }
+.inline-help .text-link { grid-column: 2; padding: 0; }
+
+/* Request form */
+.compact-intro { padding-bottom: 17px; }
+.form-layout { display: flex; flex-direction: column; gap: 14px; padding: 0 12px 28px; }
+.support-form { min-width: 0; padding: 19px 15px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 5px 18px rgba(15,23,42,.035); }
+.form-section-head { display: flex; align-items: flex-start; gap: 10px; margin: 2px 0 15px; }
+.step-number { flex: 0 0 31px; height: 31px; border-radius: 9px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-family: Manrope, sans-serif; font-size: 11px; font-weight: 800; }
+.form-section-head h2 { color: var(--ink); font-family: Manrope, sans-serif; font-size: 15px; line-height: 1.3; margin: 1px 0 3px; }
+.form-section-head p { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 0; }
+.field-grid { display: grid; grid-template-columns: 1fr; gap: 13px; }
+.field { min-width: 0; display: flex; flex-direction: column; gap: 7px; border: 0; padding: 0; margin: 0; }
+.field > span, .priority-field legend { color: #334155; font-size: 12px; line-height: 1.4; font-weight: 700; }
+.field > span b, .priority-field legend b { color: var(--danger); }
+.field input, .field select, .field textarea {
+  width: 100%;
+  min-height: 49px;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field input::placeholder, .field textarea::placeholder { color: #94a3b8; }
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29,78,216,.10); }
+.field select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 38px; }
+.field textarea { min-height: 116px; resize: vertical; }
+.field-error { color: var(--danger); font-size: 11px; min-height: 0; line-height: 1.4; }
+.field.invalid input, .field.invalid select, .field.invalid textarea { border-color: var(--danger); background: #fffafa; }
+.field.invalid .field-error:not(:empty) { min-height: 15px; }
+.field-full { grid-column: 1 / -1; }
+.field-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.character-count { color: #94a3b8; font-size: 10px; white-space: nowrap; }
+.form-divider { height: 1px; background: var(--line); margin: 20px 0; }
+.priority-field { min-width: 0; }
+.priority-field legend { padding: 0; margin-bottom: 9px; }
+.priority-options { display: grid; grid-template-columns: 1fr; gap: 7px; }
+.priority-option { cursor: pointer; }
+.priority-option input { position: absolute; opacity: 0; pointer-events: none; }
+.priority-card { min-height: 53px; display: flex; align-items: center; gap: 9px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; transition: border-color .15s, background .15s; }
+.priority-option input:checked + .priority-card { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+.priority-option input:focus-visible + .priority-card { outline: 3px solid rgba(29,78,216,.22); outline-offset: 2px; }
+.priority-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
+.low-dot { background: var(--success); }.normal-dot { background: #d97706; }.high-dot { background: var(--danger); }.urgent-dot { background: #991b1b; }
+.priority-card strong { color: var(--ink); font-size: 12px; white-space: nowrap; }
+.priority-card small { color: var(--muted); font-size: 10px; line-height: 1.35; }
+.form-actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 20px; }
+.form-actions p { order: 2; color: var(--muted); font-size: 10px; margin: 0; }
+.required-star { color: var(--danger); font-weight: 800; }
+.form-actions .button { width: 100%; order: 1; }
+.demo-disclaimer { display: flex; align-items: flex-start; gap: 7px; color: var(--muted); background: var(--background); border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px; font-size: 10px; line-height: 1.55; margin: 13px 0 0; }
+.demo-disclaimer span { color: var(--primary); font-weight: 800; }
+.form-general-error { color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; border-radius: 9px; padding: 11px; font-size: 11px; margin-top: 13px; }
+.selected-center-note { color: #1e40af; background: var(--primary-soft); border: 1px solid #bfdbfe; border-radius: 9px; padding: 10px 11px; font-size: 11px; line-height: 1.5; margin-top: 14px; }
+.form-aside { display: grid; grid-template-columns: 1fr; gap: 11px; }
+.aside-card { border-radius: 15px; padding: 18px; border: 1px solid var(--line); background: #fff; }
+.aside-dark { min-height: 0; color: var(--ink); background: #eff6ff; border-color: #dbeafe; position: relative; overflow: hidden; }
+.aside-topline { display: flex; align-items: center; gap: 9px; color: #1e40af; font-size: 9px; letter-spacing: 1.2px; font-weight: 800; }
+.aside-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #dbeafe; border-radius: 8px; font-size: 15px; }
+.aside-dark h3 { position: relative; font-family: Manrope, sans-serif; font-size: 19px; line-height: 1.25; max-width: 300px; margin: 15px 0 8px; }
+.aside-dark p, .aside-light p { position: relative; color: var(--muted); font-size: 11px; line-height: 1.65; }
+.aside-check { position: relative; color: #334155; font-size: 10px; margin-top: 9px; display: flex; align-items: flex-start; gap: 8px; }
+.aside-check span { color: var(--success); font-weight: 800; }
+.aside-grid-art { display: none; }
+.aside-light { min-height: 0; }
+.aside-light-icon { color: var(--primary); font-size: 22px; margin-bottom: 7px; }
+.aside-light h3 { font-family: Manrope, sans-serif; font-size: 16px; margin: 0 0 7px; }
+.aside-light .text-link { padding: 0; }
+
+/* Map */
+.map-intro { padding-bottom: 17px; }
+.map-layout { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 30px; }
+.map-panel { min-width: 0; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.map-toolbar { min-height: 55px; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+.map-toolbar > div { display: grid; grid-template-columns: 9px auto; align-items: center; gap: 0 8px; }
+.map-toolbar .map-live-dot { grid-row: 1 / span 2; }
+.map-toolbar strong { font-size: 12px; color: var(--ink); }
+.map-toolbar small { color: var(--muted); font-size: 10px; margin-top: 2px; }
+.map-hint { color: var(--muted); font-size: 10px; text-align: right; }
+#service-map { width: 100%; height: 330px; background: #eaf2f8; z-index: 1;  }
+.map-legend { min-height: 38px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 5px 10px; padding: 7px 11px; color: var(--muted); font-size: 9px; }
+.map-legend > span:first-child { display: flex; align-items: center; gap: 6px; }
+.legend-marker { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); }
+.map-sidebar { padding: 16px 13px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.map-sidebar-head h2 { color: var(--ink); font-family: Manrope, sans-serif; font-size: 19px; line-height: 1.2; margin: 6px 0; }
+.map-sidebar-head p { color: var(--muted); font-size: 11px; line-height: 1.55; margin-bottom: 13px; }
+.location-card { width: 100%; min-height: 70px; padding: 10px; margin-top: 8px; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.location-card.selected { border-color: var(--primary); background: var(--primary-soft); }
+.location-pin { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border-radius: 9px; color: var(--primary); background: var(--primary-soft); font-size: 10px; font-weight: 800; }
+.location-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.location-copy strong { color: var(--ink); font-size: 12px; }.location-copy small { color: var(--muted); font-size: 10px; }.location-copy em { color: #64748b; font-size: 9px; font-style: normal; }
+.location-arrow { color: var(--primary); font-size: 15px; }
+.selected-location { min-height: 85px; margin: 12px 0; padding: 12px; border: 1px dashed #cbd5e1; border-radius: 11px; background: var(--background); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.selected-location.has-selection { background: var(--primary-soft); border-style: solid; border-color: #bfdbfe; }
+.empty-selection-icon { color: var(--primary); font-size: 19px; line-height: 1; }
+.selected-location strong { font-size: 12px; color: var(--ink); }.selected-location p { color: var(--muted); font-size: 10px; line-height: 1.5; margin: 0; }
+.map-demo-note { color: var(--muted); font-size: 9px; line-height: 1.55; margin: 11px 0 0; }
+.leaflet-popup-content-wrapper { border-radius: 11px !important; box-shadow: 0 8px 24px rgba(15,23,42,.13) !important; }
+.leaflet-popup-content { margin: 12px 13px !important; font-family: 'DM Sans', Arial, sans-serif; min-width: 175px; }
+.popup-title { color: var(--ink); font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.popup-meta { color: var(--muted); font-size: 10px; line-height: 1.4; margin-bottom: 9px; }
+.popup-choose { min-height: 40px; border: 0; border-radius: 8px; padding: 0 12px; background: var(--primary); color: white; font-size: 11px; font-weight: 700; }
+
+/* Confirmation */
+.confirmation-page { min-height: 0; padding: 27px 12px 30px; background: var(--background); }
+.confirmation-card { max-width: 620px; margin: 0 auto; padding: 24px 16px 19px; border: 1px solid var(--line); border-radius: 17px; background: #fff; box-shadow: var(--shadow); text-align: center; }
+.success-mark { height: 58px; width: 58px; border-radius: 50%; background: #ecfdf5; display: grid; place-items: center; margin: 0 auto 17px; }
+.success-mark svg { width: 34px; height: 34px; fill: none; stroke: var(--success); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.confirmation-card > .eyebrow { justify-content: center; }
+.confirmation-card h1 { font-family: Manrope, sans-serif; font-size: 29px; line-height: 1.13; letter-spacing: -1px; margin: 11px 0; }
+.confirmation-lead { color: var(--muted); font-size: 12px; line-height: 1.65; max-width: 455px; margin: 0 auto 17px; }
+.ticket-number { padding: 12px; background: var(--background); border: 1px solid var(--line); border-radius: 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 8px; letter-spacing: .8px; text-align: left; }
+.ticket-number strong { color: var(--primary); font-family: Manrope, sans-serif; font-size: 12px; letter-spacing: .3px; white-space: nowrap; }
+.confirmation-summary { text-align: left; border: 1px solid var(--line); border-radius: 10px; margin: 12px 0 16px; padding: 12px; }
+.summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 11px; line-height: 1.4; }
+.summary-row:last-child { border-bottom: 0; }
+.summary-row span { color: var(--muted); }.summary-row strong { text-align: right; color: #334155; font-weight: 700; max-width: 65%; overflow-wrap: anywhere; }
+.confirmation-actions { display: flex; flex-direction: column; gap: 8px; }
+.confirmation-actions .button { width: 100%; }
+.centered { justify-content: center; margin-top: 16px; }
+
+/* Footer, fixed mobile navigation and status toast */
+.site-footer { padding: 19px 18px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #fff; border-top: 1px solid var(--line); }
+.footer-brand { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.footer-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #fff; background: var(--primary); font-family: Manrope, sans-serif; font-weight: 800; }
+.footer-brand strong { font-family: Manrope, sans-serif; font-size: 11px; letter-spacing: 1px; }.footer-brand small { font-size: 7px; letter-spacing: 1.1px; color: var(--muted); margin-top: 3px; }
+.site-footer p { width: 100%; color: var(--muted); font-size: 9px; margin: 0; }.footer-year { margin-left: auto; color: #94a3b8; font-size: 7px; letter-spacing: .7px; }.footer-year b { color: #64748b; }
+.mobile-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  min-height: calc(64px + env(safe-area-inset-bottom));
+  padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
+  background: rgba(255,255,255,.97);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -5px 18px rgba(15,23,42,.045);
+  backdrop-filter: blur(12px);
+}
+.mobile-nav-item { border: 0; border-radius: 10px; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #94a3b8; min-width: 0; }
+.mobile-nav-item span { font-size: 20px; line-height: 1.1; }.mobile-nav-item small { font-size: 10px; font-weight: 700; }
+.mobile-nav-item.active { color: var(--primary); background: var(--primary-soft); }
+.toast { position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom)); transform: translate(-50%, 16px); opacity: 0; pointer-events: none; z-index: 110; background: var(--ink); color: #fff; border-radius: 10px; padding: 11px 15px; font-size: 11px; line-height: 1.4; box-shadow: 0 8px 22px rgba(15,23,42,.18); transition: all .2s; max-width: calc(100vw - 28px); text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%,0); }
+
+/* Small tablets and wider screens: keep the same mobile app visual language */
+@media (min-width: 640px) {
+  body { padding-bottom: 0; }
+  .topbar { padding: 12px 28px; min-height: 72px; }
+  .hero-section { padding: 42px 28px 34px; gap: 26px; }
+  .hero-copy h1 { font-size: 52px; }
+  .hero-actions { display: flex; flex-direction: row; flex-wrap: wrap; }
+  .hero-actions .button { width: auto; }
+  .hero-visual { min-height: 280px; }
+  .section-wrap { padding-left: 28px; padding-right: 28px; }
+  .home-services { padding-top: 42px; padding-bottom: 42px; }
+  .section-heading { flex-direction: row; align-items: flex-end; justify-content: space-between; }
+  .section-heading h2 { font-size: 31px; }
+  .service-preview-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .service-preview:last-child { grid-column: 1 / -1; }
+  .dark-cta { margin: 0 28px 40px; padding: 27px; }
+  .dark-cta .button { width: auto; align-self: flex-start; }
+  .page-intro { padding: 38px 28px 24px; }
+  .services-list { padding: 0 28px; }
+  .service-detail { grid-template-columns: 35px 48px minmax(0,1fr); gap: 12px; padding: 23px 0; }
+  .detail-number { grid-column: 1; grid-row: 1; }.detail-symbol { grid-column: 2; grid-row: 1; }.detail-content { grid-column: 3; grid-row: 1; }
+  .service-detail > .button { grid-column: 3; grid-row: 2; justify-self: start; width: auto; }
+  .inline-help { margin-left: 28px; margin-right: 28px; }
+  .form-layout, .map-layout { padding-left: 22px; padding-right: 22px; }
+  .support-form { padding: 25px; }
+  .field-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .priority-options { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .confirmation-page { padding: 40px 22px; }
+  .confirmation-card { padding: 30px; }
+  .confirmation-actions { flex-direction: row; }.confirmation-actions .button { width: auto; }
+  .site-footer { padding: 22px 28px; }.site-footer p { width: auto; flex: 1; margin-left: 12px; }.footer-year { margin-left: 0; }
+  .mobile-nav { display: none; }
+  .toast { bottom: 24px; }
+}
+
+@media (min-width: 900px) {
+  .topbar { padding-left: max(32px, calc((100vw - 1160px) / 2)); padding-right: max(32px, calc((100vw - 1160px) / 2)); gap: 25px; }
+  .desktop-nav { display: flex; align-items: center; gap: 4px; }
+  .nav-link { min-height: 44px; padding: 10px 13px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .nav-link:hover, .nav-link.active { color: var(--primary); background: var(--primary-soft); }
+  .nav-link::after { display: none; }
+  .availability { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .header-cta { min-height: 43px; padding: 0 16px; }
+  .hero-section { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,.95fr) minmax(370px,1.05fr); align-items: center; gap: 40px; padding: 58px 36px 48px; background: transparent; }
+  .hero-copy { max-width: 540px; }.hero-copy h1 { font-size: clamp(52px, 5vw, 68px); letter-spacing: -3px; }
+  .hero-description { font-size: 15px; }.hero-proof { max-width: 450px; }.hero-visual { min-height: 390px; border-radius: 20px; }
+  .factory-art { top: 22%; bottom: 17%; }.factory-gear { font-size: 48px; }.gear-two { font-size: 32px; }
+  .section-wrap { max-width: 1200px; margin-left: auto; margin-right: auto; padding-left: 36px; padding-right: 36px; }
+  .home-services { padding-top: 55px; padding-bottom: 58px; }
+  .service-preview-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }.service-preview:last-child { grid-column: auto; }
+  .service-preview { min-height: 230px; padding: 21px; }.service-preview h3 { font-size: 18px; }.service-preview p { font-size: 13px; }
+  .dark-cta { max-width: 1128px; margin: 0 auto 52px; padding: 31px 34px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .dark-cta .button { align-self: center; width: auto; }
+  .page-intro { max-width: 1200px; margin: 0 auto; padding: 50px 36px 27px; }.page-intro h1 { font-size: 44px; }.page-intro p { font-size: 14px; }
+  .services-list { max-width: 1128px; margin: 0 auto; padding: 0 36px; }.service-detail { grid-template-columns: 44px 54px minmax(0,1fr) auto; gap: 18px; align-items: start; padding: 28px 0; }.detail-number { grid-column: 1; grid-row: 1; font-size: 13px; }.detail-symbol { grid-column: 2; grid-row: 1; width: 48px; height: 48px; }.detail-content { grid-column: 3; grid-row: 1; }.detail-content h2 { font-size: 21px; }.detail-content p { font-size: 13px; max-width: 680px; }.service-detail > .button { grid-column: 4; grid-row: 1; width: auto; align-self: center; }.inline-help { max-width: 1056px; margin: 25px auto 45px; padding: 18px 20px; grid-template-columns: 36px 1fr auto; align-items: center; }.inline-help .text-link { grid-column: 3; }
+  .form-layout { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,1.5fr) minmax(270px,.7fr); gap: 18px; padding: 0 36px 50px; }.support-form { padding: 28px; }.field-grid { gap: 16px; }.priority-options { grid-template-columns: repeat(2,minmax(0,1fr)); }.form-aside { align-content: start; }.aside-dark { padding: 22px; }.aside-dark h3 { font-size: 21px; }.aside-light { padding: 20px; }
+  .map-layout { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,1.55fr) minmax(290px,.8fr); gap: 16px; padding: 0 36px 52px; align-items: start; }.map-sidebar { padding: 18px; }.map-toolbar { min-height: 60px; padding: 10px 16px; }#service-map { height: min(56vh, 550px); min-height: 440px; }.map-legend { padding: 9px 14px; }
+  .confirmation-page { padding: 50px 24px; }.confirmation-card { padding: 36px 42px 31px; }.confirmation-card h1 { font-size: 36px; }.confirmation-lead { font-size: 13px; }.summary-row { font-size: 12px; }
+}
+
+@media (max-width: 359px) {
+  .topbar { padding-left: 12px; padding-right: 12px; }.brand-copy strong { font-size: 12px; }.header-cta { padding: 0 10px; font-size: 11px; }
+  .hero-proof { padding: 11px 8px; gap: 5px; }.proof-item { gap: 4px; }.proof-item strong { font-size: 16px; }.proof-item span { font-size: 7px; }
+  .priority-card { padding-left: 8px; padding-right: 8px; }.priority-card small { font-size: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#home" data-page="home" aria-label="INDUSTRIA — Αρχική">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" role="img"><path d="M5 31V13l8 5v-8l9 5V7l13 7v17H5Z"/><path d="M12 31v-7h5v7m6 0v-7h5v7M5 34h30"/></svg>
+        </span>
+        <span class="brand-copy"><strong>INDUSTRIA</strong><small>FIELD SERVICE</small></span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Κύρια πλοήγηση">
+        <button class="nav-link active" type="button" data-page="home">Αρχική</button>
+        <button class="nav-link" type="button" data-page="services">Υπηρεσίες</button>
+        <button class="nav-link" type="button" data-page="map">Χάρτης</button>
+        <button class="nav-link" type="button" data-page="request">Υποστήριξη</button>
+      </nav>
+
+      <div class="topbar-right">
+        <span class="availability"><span class="availability-dot"></span> Τεχνική υποστήριξη</span>
+        <button class="header-cta" type="button" data-page="request">Νέο αίτημα <span aria-hidden="true">↗</span></button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- SCREEN 1: HOME -->
+      <section class="page active" id="page-home" aria-labelledby="home-title">
+        <div class="hero-section">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> ΒΙΟΜΗΧΑΝΙΚΗ ΣΥΝΤΗΡΗΣΗ, ΑΠΛΑ</div>
+            <h1 id="home-title">Η παραγωγή<br>δεν <span>περιμένει.</span></h1>
+            <p class="hero-description">Η τεχνική υποστήριξη που χρειάζεσαι, τη στιγμή που τη χρειάζεσαι. Οργάνωσε τη συντήρηση του εξοπλισμού σου εύκολα και γρήγορα, από το κινητό σου.</p>
+            <div class="hero-actions">
+              <button class="button button-primary button-large" type="button" data-page="request">Αίτημα υποστήριξης <span aria-hidden="true">→</span></button>
+              <button class="button button-quiet button-large" type="button" data-page="services">Ανακάλυψε υπηρεσίες <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="hero-proof">
+              <div class="proof-item"><strong>3</strong><span>κατηγορίες<br>υπηρεσιών</span></div>
+              <div class="proof-divider"></div>
+              <div class="proof-item"><strong>2</strong><span>σημεία τεχνικής<br>εξυπηρέτησης</span></div>
+              <div class="proof-divider"></div>
+              <div class="proof-item"><strong>24/7</strong><span>οργάνωση<br>αιτημάτων</span></div>
+            </div>
+          </div>
+          <div class="hero-visual" aria-label="Εικονογράφηση βιομηχανικής εγκατάστασης">
+            <div class="visual-grid"></div>
+            <div class="visual-orbit orbit-one"></div>
+            <div class="visual-orbit orbit-two"></div>
+            <div class="visual-tag tag-top"><span class="tag-dot"></span> EQUIPMENT STATUS <b>● ONLINE</b></div>
+            <div class="factory-art">
+              <div class="factory-sun"></div>
+              <div class="factory-building building-back"><i></i><i></i><i></i></div>
+              <div class="factory-building building-main"><div class="roofline"></div><i></i><i></i><i></i><i></i></div>
+              <div class="factory-stack stack-one"><span></span></div>
+              <div class="factory-stack stack-two"><span></span></div>
+              <div class="factory-ground"></div>
+              <div class="factory-gear gear-one">⚙</div>
+              <div class="factory-gear gear-two">⚙</div>
+            </div>
+            <div class="visual-tag tag-bottom"><span class="pulse-ring"></span><span><b>MAINTENANCE</b><small>Έξυπνη φροντίδα εξοπλισμού</small></span></div>
+            <span class="visual-index">01 / 04</span>
+          </div>
+        </div>
+
+        <div class="section-wrap home-services">
+          <div class="section-heading">
+            <div><div class="eyebrow eyebrow-dark">ΟΙ ΥΠΗΡΕΣΙΕΣ ΜΑΣ</div><h2>Κάθε μηχάνημα.<br><span>Σωστή φροντίδα.</span></h2></div>
+            <button class="text-link" type="button" data-page="services">Όλες οι υπηρεσίες <span aria-hidden="true">→</span></button>
+          </div>
+          <div class="service-preview-grid">
+            <article class="service-preview">
+              <div class="service-icon icon-blue"><span>↻</span></div><div class="card-kicker">01 / ΠΡΟΛΗΨΗ</div>
+              <h3>Προληπτική συντήρηση</h3><p>Προγραμματισμένοι έλεγχοι για τη μείωση απρόοπτων διακοπών και τη διατήρηση της απόδοσης.</p>
+              <button class="card-arrow" type="button" data-service="preventive" aria-label="Περισσότερα για την προληπτική συντήρηση">↗</button>
+            </article>
+            <article class="service-preview">
+              <div class="service-icon icon-orange"><span>⌁</span></div><div class="card-kicker">02 / ΑΠΟΚΑΤΑΣΤΑΣΗ</div>
+              <h3>Επισκευές εξοπλισμού</h3><p>Τεχνική παρέμβαση για την αντιμετώπιση βλαβών και την επαναφορά της λειτουργίας.</p>
+              <button class="card-arrow" type="button" data-service="repair" aria-label="Περισσότερα για τις επισκευές">↗</button>
+            </article>
+            <article class="service-preview">
+              <div class="service-icon icon-green"><span>⌕</span></div><div class="card-kicker">03 / ΑΝΑΛΥΣΗ</div>
+              <h3>Τεχνική διάγνωση</h3><p>Έλεγχος συμπτωμάτων και εντοπισμός πιθανών αιτιών για στοχευμένες λύσεις.</p>
+              <button class="card-arrow" type="button" data-service="diagnosis" aria-label="Περισσότερα για την τεχνική διάγνωση">↗</button>
+            </article>
+          </div>
+        </div>
+
+        <section class="dark-cta section-wrap">
+          <div><div class="eyebrow">ΧΡΕΙΑΖΕΣΑΙ ΤΕΧΝΙΚΗ ΒΟΗΘΕΙΑ;</div><h2>Πες μας τι συμβαίνει.<br><span>Ξεκινάμε από εκεί.</span></h2></div>
+          <button class="button button-primary button-large" type="button" data-page="request">Συμπλήρωση αιτήματος <span aria-hidden="true">→</span></button>
+          <div class="cta-decoration" aria-hidden="true">+</div>
+        </section>
+      </section>
+
+      <!-- SCREEN 2: SERVICES -->
+      <section class="page" id="page-services" aria-labelledby="services-title" hidden>
+        <div class="page-intro">
+          <div class="eyebrow eyebrow-dark">ΛΥΣΕΙΣ ΓΙΑ ΤΗΝ ΕΓΚΑΤΑΣΤΑΣΗ ΣΟΥ</div>
+          <h1 id="services-title">Υπηρεσίες <span>συντήρησης.</span></h1>
+          <p>Επίλεξε την υπηρεσία που ανταποκρίνεται στις ανάγκες του εξοπλισμού σου και συνέχισε στο αίτημα τεχνικής υποστήριξης.</p>
+        </div>
+        <div class="services-list">
+          <article class="service-detail" id="service-preventive">
+            <div class="detail-number">01</div><div class="detail-symbol symbol-blue">↻</div>
+            <div class="detail-content"><div class="card-kicker">ΠΡΟΛΗΨΗ & ΑΞΙΟΠΙΣΤΙΑ</div><h2>Προληπτική συντήρηση</h2><p>Η προληπτική συντήρηση περιλαμβάνει τακτικούς ελέγχους, επιθεώρηση κρίσιμων εξαρτημάτων και προγραμματισμένες εργασίες, με στόχο τον περιορισμό των απρόβλεπτων βλαβών.</p><div class="detail-tags"><span>Περιοδικοί έλεγχοι</span><span>Λίπανση & ρυθμίσεις</span><span>Πλάνο συντήρησης</span></div></div>
+            <button class="button button-outline" type="button" data-service="preventive">Επιλογή υπηρεσίας <span>→</span></button>
+          </article>
+          <article class="service-detail" id="service-repair">
+            <div class="detail-number">02</div><div class="detail-symbol symbol-orange">⌁</div>
+            <div class="detail-content"><div class="card-kicker">ΑΠΟΚΑΤΑΣΤΑΣΗ ΛΕΙΤΟΥΡΓΙΑΣ</div><h2>Επισκευές εξοπλισμού</h2><p>Αντιμετώπιση τεχνικών βλαβών σε βιομηχανικό εξοπλισμό, αξιολόγηση της κατάστασης και εκτέλεση των απαραίτητων εργασιών αποκατάστασης.</p><div class="detail-tags"><span>Μηχανολογικές βλάβες</span><span>Ηλεκτρολογικές βλάβες</span><span>Αντικατάσταση εξαρτημάτων</span></div></div>
+            <button class="button button-outline" type="button" data-service="repair">Επιλογή υπηρεσίας <span>→</span></button>
+          </article>
+          <article class="service-detail" id="service-diagnosis">
+            <div class="detail-number">03</div><div class="detail-symbol symbol-green">⌕</div>
+            <div class="detail-content"><div class="card-kicker">ΕΛΕΓΧΟΣ & ΑΝΑΛΥΣΗ</div><h2>Τεχνική διάγνωση</h2><p>Συστηματική διερεύνηση δυσλειτουργιών με βάση τις ενδείξεις και τα συμπτώματα, ώστε να εντοπιστεί η πιθανή αιτία και να προταθεί η κατάλληλη ενέργεια.</p><div class="detail-tags"><span>Έλεγχος λειτουργίας</span><span>Εντοπισμός αιτίας</span><span>Τεχνική αναφορά</span></div></div>
+            <button class="button button-outline" type="button" data-service="diagnosis">Επιλογή υπηρεσίας <span>→</span></button>
+          </article>
+        </div>
+        <div class="inline-help"><div class="help-icon">i</div><p><strong>Δεν είσαι σίγουρος ποια υπηρεσία χρειάζεσαι;</strong><br>Περιέγραψε το πρόβλημα στη φόρμα και η ομάδα τεχνικής υποστήριξης θα αξιολογήσει το αίτημα.</p><button class="text-link" type="button" data-page="request">Υποβολή αιτήματος →</button></div>
+      </section>
+
+      <!-- SCREEN 3: REQUEST FORM -->
+      <section class="page" id="page-request" aria-labelledby="request-title" hidden>
+        <div class="page-intro compact-intro">
+          <div class="eyebrow eyebrow-dark">ΕΙΜΑΣΤΕ ΕΔΩ ΓΙΑ ΝΑ ΒΟΗΘΗΣΟΥΜΕ</div>
+          <h1 id="request-title">Αίτημα <span>υποστήριξης.</span></h1>
+          <p>Συμπλήρωσε τα στοιχεία της εγκατάστασης και περιέγραψε το ζήτημα. Τα πεδία με αστερίσκο είναι υποχρεωτικά.</p>
+        </div>
+        <div class="form-layout">
+          <form id="support-form" class="support-form" novalidate>
+            <div class="form-section-head"><span class="step-number">01</span><div><h2>Στοιχεία εξοπλισμού</h2><p>Ποιο μηχάνημα χρειάζεται υποστήριξη;</p></div></div>
+            <div class="field-grid">
+              <label class="field"><span>Τύπος εξοπλισμού <b>*</b></span><select id="equipment" name="equipment" required><option value="">Επίλεξε εξοπλισμό</option><option>Ηλεκτροκινητήρας</option><option>Αντλία</option><option>Βιομηχανικός συμπιεστής</option><option>CNC μηχάνημα / τόρνος</option><option>Μεταφορική ταινία / γραμμή συσκευασίας</option><option>Βιομηχανικός αυτοματισμός / PLC</option><option>Υδραυλικό ή πνευματικό σύστημα</option><option>Μηχανή παραγωγής</option><option>Άλλο</option></select><small class="field-error" data-error="equipment"></small></label>
+              <label class="field"><span>Μοντέλο / Κωδικός</span><input id="model" name="model" type="text" placeholder="π.χ. MX-200 (προαιρετικό)"></label>
+              <label class="field field-full"><span>Υπηρεσία που χρειάζεσαι <b>*</b></span><select id="service-type" name="serviceType" required><option value="">Επίλεξε υπηρεσία</option><option value="preventive">Προληπτική συντήρηση</option><option value="repair">Επισκευή εξοπλισμού</option><option value="diagnosis">Τεχνική διάγνωση</option><option value="unsure">Δεν είμαι σίγουρος / η ομάδα να αξιολογήσει</option></select><small class="field-error" data-error="serviceType"></small></label>
+            </div>
+
+            <div class="form-divider"></div>
+            <div class="form-section-head"><span class="step-number">02</span><div><h2>Περιγραφή προβλήματος</h2><p>Δώσε μας τις βασικές πληροφορίες.</p></div></div>
+            <div class="field-grid">
+              <label class="field field-full"><span>Τι έχει συμβεί; <b>*</b></span><textarea id="problem" name="problem" rows="4" minlength="15" maxlength="500" required placeholder="Περιέγραψε τη βλάβη, τα συμπτώματα ή την εργασία που χρειάζεται..."></textarea><div class="field-foot"><small class="field-error" data-error="problem"></small><small class="character-count"><span id="char-count">0</span> / 500</small></div></label>
+              <fieldset class="field field-full priority-field"><legend>Προτεραιότητα αιτήματος <b>*</b></legend><div class="priority-options">
+                <label class="priority-option"><input type="radio" name="priority" value="low"><span class="priority-card"><i class="priority-dot low-dot"></i><strong>Χαμηλή</strong><small>Δεν επηρεάζεται η παραγωγή</small></span></label>
+                <label class="priority-option"><input type="radio" name="priority" value="normal" checked><span class="priority-card"><i class="priority-dot normal-dot"></i><strong>Κανονική</strong><small>Μερική δυσλειτουργία</small></span></label>
+                <label class="priority-option"><input type="radio" name="priority" value="high"><span class="priority-card"><i class="priority-dot high-dot"></i><strong>Υψηλή</strong><small>Σημαντική επίπτωση</small></span></label>
+                <label class="priority-option"><input type="radio" name="priority" value="urgent"><span class="priority-card"><i class="priority-dot urgent-dot"></i><strong>Επείγουσα</strong><small>Έχει σταματήσει η παραγωγή</small></span></label>
+              </div></fieldset>
+            </div>
+
+            <div class="form-divider"></div>
+            <div class="form-section-head"><span class="step-number">03</span><div><h2>Στοιχεία επικοινωνίας</h2><p>Πώς μπορούμε να επικοινωνήσουμε μαζί σου;</p></div></div>
+            <div class="field-grid">
+              <label class="field"><span>Ονοματεπώνυμο <b>*</b></span><input id="contact-name" name="contactName" autocomplete="name" required placeholder="Το όνομά σου"><small class="field-error" data-error="contactName"></small></label>
+              <label class="field"><span>Εταιρεία / Εγκατάσταση</span><input id="company" name="company" autocomplete="organization" placeholder="Επωνυμία εταιρείας"></label>
+              <label class="field"><span>Email <b>*</b></span><input id="email" name="email" type="email" autocomplete="email" required placeholder="name@company.gr"><small class="field-error" data-error="email"></small></label>
+              <label class="field"><span>Τηλέφωνο <b>*</b></span><input id="phone" name="phone" type="tel" autocomplete="tel" required inputmode="tel" placeholder="π.χ. 69XXXXXXXX"><small class="field-error" data-error="phone"></small></label>
+            </div>
+            <div id="selected-center-note" class="selected-center-note" hidden></div>
+            <div class="form-actions"><p><span class="required-star">*</span> Υποχρεωτικά πεδία</p><button class="button button-primary button-large" type="submit">Υποβολή αιτήματος <span aria-hidden="true">→</span></button></div>
+            <p class="demo-disclaimer"><span>ⓘ</span> Εκπαιδευτική προσομοίωση: τα στοιχεία δεν αποστέλλονται και δεν αποθηκεύονται σε διακομιστή.</p>
+            <div id="form-general-error" class="form-general-error" role="alert" hidden>Έλεγξε τα υποχρεωτικά πεδία και προσπάθησε ξανά.</div>
+          </form>
+          <aside class="form-aside">
+            <div class="aside-card aside-dark"><div class="aside-topline"><span class="aside-icon">✳</span><span>INDUSTRIA / SUPPORT</span></div><h3>Η σωστή πληροφορία κάνει τη διαφορά.</h3><p>Μια σύντομη και σαφής περιγραφή βοηθά στην αρχική αξιολόγηση του αιτήματος.</p><div class="aside-check"><span>✓</span> Περιέγραψε πότε εμφανίζεται το πρόβλημα</div><div class="aside-check"><span>✓</span> Ανέφερε τυχόν ενδείξεις ή θορύβους</div><div class="aside-check"><span>✓</span> Συμπλήρωσε σωστά τα στοιχεία επικοινωνίας</div><div class="aside-grid-art" aria-hidden="true"></div></div>
+            <div class="aside-card aside-light"><div class="aside-light-icon">⌖</div><h3>Βρες το κοντινότερο σημείο</h3><p>Δες τα ενδεικτικά σημεία τεχνικής εξυπηρέτησης στον χάρτη.</p><button class="text-link" type="button" data-page="map">Άνοιγμα χάρτη <span>→</span></button></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: MAP -->
+      <section class="page" id="page-map" aria-labelledby="map-title" hidden>
+        <div class="page-intro map-intro">
+          <div class="eyebrow eyebrow-dark">ΤΕΧΝΙΚΗ ΕΞΥΠΗΡΕΤΗΣΗ ΚΟΝΤΑ ΣΟΥ</div>
+          <h1 id="map-title">Σημεία <span>εξυπηρέτησης.</span></h1>
+          <p>Επίλεξε ένα σημείο στον χάρτη για να δεις τις πληροφορίες του και να το συνδέσεις με το αίτημά σου.</p>
+        </div>
+        <div class="map-layout">
+          <div class="map-panel">
+            <div class="map-toolbar"><div><span class="map-live-dot"></span><strong>Διαδραστικός χάρτης</strong><small>OpenStreetMap</small></div><span class="map-hint">Επίλεξε έναν δείκτη</span></div>
+            <div id="service-map" role="application" aria-label="Διαδραστικός χάρτης σημείων τεχνικής εξυπηρέτησης"></div>
+            <div class="map-legend"><span><i class="legend-marker"></i> Σημείο τεχνικής εξυπηρέτησης</span><span>Χάρτης © OpenStreetMap</span></div>
+          </div>
+          <aside class="map-sidebar">
+            <div class="map-sidebar-head"><div class="eyebrow eyebrow-dark">ΔΙΑΘΕΣΙΜΑ ΣΗΜΕΙΑ</div><h2>Κέντρα τεχνικής<br>εξυπηρέτησης</h2><p>Ενδεικτικές τοποθεσίες για τις ανάγκες του πρωτοτύπου.</p></div>
+            <button class="location-card" type="button" data-center="athens" aria-pressed="false"><span class="location-pin">01</span><span class="location-copy"><strong>Κέντρο Αθηνών</strong><small>Περιοχή Ελαιώνα · Αθήνα</small><em>Ενδεικτικό σημείο</em></span><span class="location-arrow">↗</span></button>
+            <button class="location-card" type="button" data-center="thessaloniki" aria-pressed="false"><span class="location-pin">02</span><span class="location-copy"><strong>Κέντρο Βορείου Ελλάδας</strong><small>ΒΙ.ΠΕ. Σίνδου · Θεσσαλονίκη</small><em>Ενδεικτικό σημείο</em></span><span class="location-arrow">↗</span></button>
+            <div class="selected-location" id="selected-location" aria-live="polite"><div class="empty-selection-icon">⌖</div><strong>Δεν έχεις επιλέξει σημείο</strong><p>Πάτησε σε έναν δείκτη ή σε μία από τις κάρτες για να δεις τις πληροφορίες.</p></div>
+            <button class="button button-primary button-block" id="map-request-button" type="button" disabled>Αίτημα για αυτό το σημείο <span>→</span></button>
+            <p class="map-demo-note">Τα σημεία είναι ενδεικτικά και δεν αντιστοιχούν σε πραγματικά καταστήματα ή συνεργεία.</p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- CONFIRMATION: simulated submission -->
+      <section class="page confirmation-page" id="page-confirmation" aria-labelledby="confirmation-title" hidden>
+        <div class="confirmation-card">
+          <div class="success-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m12 24 8 8 17-18"/></svg></div>
+          <div class="eyebrow eyebrow-dark">Η ΔΙΑΔΙΚΑΣΙΑ ΟΛΟΚΛΗΡΩΘΗΚΕ</div>
+          <h1 id="confirmation-title">Το αίτημά σου<br><span>καταχωρίστηκε!</span></h1>
+          <p class="confirmation-lead">Η προσομοίωση υποβολής ολοκληρώθηκε με επιτυχία. Παρακάτω εμφανίζεται μια σύνοψη των στοιχείων που συμπλήρωσες.</p>
+          <div class="ticket-number">ΑΡΙΘΜΟΣ ΑΙΤΗΜΑΤΟΣ <strong id="ticket-id">IF-000000</strong></div>
+          <div class="confirmation-summary" id="confirmation-summary"></div>
+          <div class="confirmation-actions"><button class="button button-primary button-large" type="button" id="new-request-button">Νέο αίτημα <span>→</span></button><button class="button button-quiet button-large" type="button" data-page="home">Επιστροφή στην αρχική</button></div>
+          <p class="demo-disclaimer centered"><span>ⓘ</span> Δεν πραγματοποιήθηκε πραγματική αποστολή ή αποθήκευση δεδομένων.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer"><div class="footer-brand"><span class="footer-mark">I.</span><span><strong>INDUSTRIA</strong><small>FIELD SERVICE EXPERIENCE</small></span></div><p>Πρωτότυπο εφαρμογής βιομηχανικής συντήρησης · Εκπαιδευτικό project</p><span class="footer-year">DESIGNED FOR INDUSTRY <b>© 2026</b></span></footer>
+
+    <nav class="mobile-nav" aria-label="Κάτω πλοήγηση">
+      <button class="mobile-nav-item active" type="button" data-page="home"><span>⌂</span><small>Αρχική</small></button>
+      <button class="mobile-nav-item" type="button" data-page="services"><span>▤</span><small>Υπηρεσίες</small></button>
+      <button class="mobile-nav-item" type="button" data-page="map"><span>⌖</span><small>Χάρτης</small></button>
+      <button class="mobile-nav-item" type="button" data-page="request"><span>＋</span><small>Αίτημα</small></button>
+    </nav>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+(() => {
+  'use strict';
+
+  const pages = ['home', 'services', 'request', 'map', 'confirmation'];
+  const serviceNames = {
+    preventive: 'Προληπτική συντήρηση',
+    repair: 'Επισκευή εξοπλισμού',
+    diagnosis: 'Τεχνική διάγνωση',
+    unsure: 'Αξιολόγηση από την ομάδα'
+  };
+  const priorityNames = { low: 'Χαμηλή', normal: 'Κανονική', high: 'Υψηλή', urgent: 'Επείγουσα — διακοπή παραγωγής' };
+  const serviceCenters = {
+    athens: {
+      id: 'athens', number: '01', name: 'Κέντρο Αθηνών', area: 'Περιοχή Ελαιώνα · Αθήνα',
+      address: 'Ενδεικτική τοποθεσία στην περιοχή Ελαιώνα, Αθήνα', coords: [37.9857, 23.7017],
+      note: 'Ενδεικτικό σημείο τεχνικής εξυπηρέτησης για το πρωτότυπο.'
+    },
+    thessaloniki: {
+      id: 'thessaloniki', number: '02', name: 'Κέντρο Βορείου Ελλάδας', area: 'ΒΙ.ΠΕ. Σίνδου · Θεσσαλονίκη',
+      address: 'Ενδεικτική τοποθεσία στη Βιομηχανική Περιοχή Σίνδου', coords: [40.6872, 22.8055],
+      note: 'Ενδεικτικό σημείο τεχνικής εξυπηρέτησης για το πρωτότυπο.'
+    }
+  };
+
+  let currentPage = 'home';
+  let selectedCenter = null;
+  let mapInstance = null;
+  let markerLayers = {};
+  let toastTimer = null;
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+  function showToast(message) {
+    const toast = $('#toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+
+  function navigate(page, options = {}) {
+    if (!pages.includes(page)) return;
+    currentPage = page;
+    pages.forEach(name => {
+      const section = $(`#page-${name}`);
+      const active = name === page;
+      section.classList.toggle('active', active);
+      section.hidden = !active;
+    });
+    $$('[data-page]').forEach(button => {
+      const active = button.dataset.page === page;
+      if (button.classList.contains('nav-link') || button.classList.contains('mobile-nav-item')) {
+        button.classList.toggle('active', active);
+        if (button.classList.contains('mobile-nav-item')) button.setAttribute('aria-current', active ? 'page' : 'false');
+      }
+    });
+    if (page === 'map') {
+      window.setTimeout(() => {
+        ensureMap();
+        if (mapInstance) mapInstance.invalidateSize();
+      }, 80);
+    }
+    if (!options.keepScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (page === 'request') {
+      const firstEmpty = $('#equipment');
+      if (options.focusForm) window.setTimeout(() => firstEmpty.focus(), 120);
+    }
+  }
+
+  // All navigation buttons use the same page controller.
+  document.addEventListener('click', event => {
+    const pageButton = event.target.closest('[data-page]');
+    if (pageButton) {
+      event.preventDefault();
+      navigate(pageButton.dataset.page, { focusForm: pageButton.dataset.page === 'request' });
+      return;
+    }
+
+    const serviceButton = event.target.closest('[data-service]');
+    if (serviceButton) {
+      const service = serviceButton.dataset.service;
+      $('#service-type').value = service;
+      navigate('request', { focusForm: false });
+      showToast(`${serviceNames[service]} επιλέχθηκε.`);
+    }
+  });
+
+  // Character counter for the issue description.
+  const problemField = $('#problem');
+  problemField.addEventListener('input', () => {
+    $('#char-count').textContent = String(problemField.value.length);
+    if (problemField.value.length > 500) problemField.value = problemField.value.slice(0, 500);
+  });
+
+  function setSelectedCenter(centerId) {
+    const center = serviceCenters[centerId];
+    if (!center) return;
+    selectedCenter = center;
+    $$('[data-center]').forEach(button => {
+      const active = button.dataset.center === centerId;
+      button.classList.toggle('selected', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+
+    const card = $('#selected-location');
+    card.classList.add('has-selection');
+    card.innerHTML = `
+      <div class="empty-selection-icon">⌖</div>
+      <strong>${center.name}</strong>
+      <p>${center.area}<br>${center.note}</p>`;
+    $('#map-request-button').disabled = false;
+
+    const note = $('#selected-center-note');
+    note.hidden = false;
+    note.textContent = `Επιλεγμένο σημείο εξυπηρέτησης: ${center.name} — ${center.area}.`;
+
+    if (mapInstance) {
+      Object.entries(markerLayers).forEach(([id, marker]) => {
+        marker.setStyle(id === centerId
+          ? { fillColor: '#0f9f6e', color: '#ffffff', weight: 3, radius: 11 }
+          : { fillColor: '#1d4ed8', color: '#ffffff', weight: 3, radius: 9 });
+      });
+    }
+  }
+
+  // Leaflet map: OpenStreetMap tiles, two selectable illustrative service locations.
+  function ensureMap() {
+    if (mapInstance || !window.L) return;
+    const mapElement = $('#service-map');
+    if (!mapElement) return;
+
+    mapInstance = L.map(mapElement, { scrollWheelZoom: false, zoomControl: true });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+    }).addTo(mapInstance);
+
+    Object.values(serviceCenters).forEach(center => {
+      const marker = L.circleMarker(center.coords, {
+        radius: 9, color: '#ffffff', weight: 3, fillColor: '#1d4ed8', fillOpacity: 1
+      }).addTo(mapInstance);
+      marker.bindPopup(`
+        <div class="popup-title">${center.name}</div>
+        <div class="popup-meta">${center.area}<br>Ενδεικτικό σημείο</div>
+        <button class="popup-choose" type="button" data-popup-center="${center.id}">Επιλογή σημείου</button>`);
+      marker.on('click', () => {
+        // Selection is made with the popup button to make the action explicit.
+      });
+      markerLayers[center.id] = marker;
+    });
+
+    mapInstance.fitBounds(Object.values(serviceCenters).map(center => center.coords), { padding: [38, 38] });
+    mapInstance.on('popupopen', event => {
+      const button = event.popup.getElement().querySelector('[data-popup-center]');
+      if (button) button.addEventListener('click', () => {
+        setSelectedCenter(button.dataset.popupCenter);
+        event.popup._source.closePopup();
+        showToast('Το σημείο εξυπηρέτησης επιλέχθηκε.');
+      });
+    });
+  }
+
+  // Service cards in the map sidebar.
+  $$('[data-center]').forEach(button => {
+    button.addEventListener('click', () => {
+      const centerId = button.dataset.center;
+      setSelectedCenter(centerId);
+      if (mapInstance && markerLayers[centerId]) {
+        mapInstance.setView(serviceCenters[centerId].coords, 12, { animate: true });
+        markerLayers[centerId].openPopup();
+      }
+    });
+  });
+
+  $('#map-request-button').addEventListener('click', () => {
+    if (!selectedCenter) return;
+    navigate('request');
+    showToast(`Το ${selectedCenter.name} συνδέθηκε με το αίτημα.`);
+  });
+
+  // Validation messages are connected to the matching fields.
+  function clearValidation() {
+    $$('.field.invalid').forEach(field => field.classList.remove('invalid'));
+    $$('.field-error').forEach(error => { error.textContent = ''; });
+    $('#form-general-error').hidden = true;
+  }
+
+  function validateForm() {
+    clearValidation();
+    let valid = true;
+    const requiredFields = [
+      { id: 'equipment', message: 'Επίλεξε τον τύπο εξοπλισμού.' },
+      { id: 'service-type', message: 'Επίλεξε την υπηρεσία.' },
+      { id: 'problem', message: 'Συμπλήρωσε περιγραφή τουλάχιστον 15 χαρακτήρων.' },
+      { id: 'contact-name', message: 'Συμπλήρωσε το ονοματεπώνυμό σου.' },
+      { id: 'email', message: 'Συμπλήρωσε έγκυρη διεύθυνση email.' },
+      { id: 'phone', message: 'Συμπλήρωσε τηλέφωνο επικοινωνίας.' }
+    ];
+
+    requiredFields.forEach(item => {
+      const input = $(`#${item.id}`);
+      const field = input.closest('.field');
+      let message = '';
+      if (!input.value.trim()) message = item.message;
+      else if (item.id === 'problem' && input.value.trim().length < 15) message = 'Η περιγραφή πρέπει να έχει τουλάχιστον 15 χαρακτήρες.';
+      else if (item.id === 'problem' && input.value.length > 500) message = 'Η περιγραφή δεν μπορεί να ξεπερνά τους 500 χαρακτήρες.';
+      else if (item.id === 'email' && !input.validity.valid) message = 'Έλεγξε τη μορφή του email.';
+      else if (item.id === 'phone' && input.value.trim().replace(/[\s()-]/g, '').length < 8) message = 'Συμπλήρωσε έγκυρο τηλέφωνο.';
+      if (message) {
+        valid = false;
+        field.classList.add('invalid');
+        const error = $(`[data-error="${input.name}"]`);
+        if (error) error.textContent = message;
+      }
+    });
+    const priority = $('input[name="priority"]:checked');
+    if (!priority) valid = false;
+    if (!valid) $('#form-general-error').hidden = false;
+    return valid;
+  }
+
+  $$('.field input, .field select, .field textarea').forEach(input => {
+    input.addEventListener('input', () => {
+      const field = input.closest('.field');
+      if (field) field.classList.remove('invalid');
+      const error = $(`[data-error="${input.name}"]`);
+      if (error) error.textContent = '';
+      $('#form-general-error').hidden = true;
+    });
+    input.addEventListener('change', () => {
+      const field = input.closest('.field');
+      if (field) field.classList.remove('invalid');
+    });
+  });
+
+  function addSummaryRow(label, value) {
+    const row = document.createElement('div');
+    row.className = 'summary-row';
+    const left = document.createElement('span');
+    const right = document.createElement('strong');
+    left.textContent = label;
+    right.textContent = value || '—';
+    row.append(left, right);
+    $('#confirmation-summary').append(row);
+  }
+
+  $('#support-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!validateForm()) {
+      const firstInvalid = $('.field.invalid input, .field.invalid select, .field.invalid textarea');
+      if (firstInvalid) firstInvalid.focus();
+      return;
+    }
+
+    const formData = new FormData(event.currentTarget);
+    const requestId = `IF-${String(Math.floor(100000 + Math.random() * 900000))}`;
+    $('#ticket-id').textContent = requestId;
+    $('#confirmation-summary').replaceChildren();
+    addSummaryRow('Εξοπλισμός', formData.get('equipment'));
+    if (formData.get('model')) addSummaryRow('Μοντέλο / Κωδικός', formData.get('model'));
+    addSummaryRow('Υπηρεσία', serviceNames[formData.get('serviceType')] || '—');
+    addSummaryRow('Προτεραιότητα', priorityNames[formData.get('priority')] || 'Κανονική');
+    addSummaryRow('Περιγραφή', formData.get('problem'));
+    addSummaryRow('Υπεύθυνος', formData.get('contactName'));
+    if (formData.get('company')) addSummaryRow('Εταιρεία / Εγκατάσταση', formData.get('company'));
+    addSummaryRow('Email', formData.get('email'));
+    addSummaryRow('Τηλέφωνο', formData.get('phone'));
+    if (selectedCenter) addSummaryRow('Σημείο εξυπηρέτησης', selectedCenter.name);
+    navigate('confirmation');
+  });
+
+  $('#new-request-button').addEventListener('click', () => {
+    $('#support-form').reset();
+    $('#char-count').textContent = '0';
+    clearValidation();
+    $('#selected-center-note').hidden = true;
+    selectedCenter = null;
+    $$('[data-center]').forEach(button => { button.classList.remove('selected'); button.setAttribute('aria-pressed', 'false'); });
+    $('#selected-location').classList.remove('has-selection');
+    $('#selected-location').innerHTML = '<div class="empty-selection-icon">⌖</div><strong>Δεν έχεις επιλέξει σημείο</strong><p>Πάτησε σε έναν δείκτη ή σε μία από τις κάρτες για να δεις τις πληροφορίες.</p>';
+    $('#map-request-button').disabled = true;
+    Object.values(markerLayers).forEach(marker => marker.setStyle({ fillColor: '#1d4ed8', color: '#ffffff', weight: 3, radius: 9 }));
+    navigate('request');
+  });
+
+  // Handle the brand link and browser back/forward navigation.
+  window.addEventListener('popstate', () => {
+    const page = window.location.hash.replace('#', '') || 'home';
+    if (pages.includes(page) && page !== 'confirmation') navigate(page);
+  });
+
+  // Start at the home screen. Map is initialized only when opened.
+  if (window.location.hash && pages.includes(window.location.hash.slice(1))) {
+    navigate(window.location.hash.slice(1), { keepScroll: true });
+  } else {
+    navigate('home', { keepScroll: true });
+  }
+
+  // Friendly fallback if a network connection prevents loading Leaflet.
+  window.addEventListener('load', () => {
+    if (!window.L) {
+      $('#service-map').innerHTML = '<div style="padding:24px;color:#526675;font-size:13px;line-height:1.6">Δεν ήταν δυνατή η φόρτωση της βιβλιοθήκης Leaflet. Έλεγξε τη σύνδεσή σου στο διαδίκτυο και ανανέωσε τη σελίδα.</div>';
+    }
+  });
+})();
+
+</script>
+</body>
+</html>
