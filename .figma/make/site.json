@@ -1,0 +1,9 @@
+{
+  "description": "MechaCare - Industrial Maintenance Services",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false
+  }
+}
