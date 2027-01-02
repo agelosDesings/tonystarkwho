@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-canvas: #f3f6fa;
+  --color-surface: #ffffff;
+  --color-surround: #dce3eb;
+  --color-error: #9a2e24;
+  --color-steel: #101d2b;
+  --color-ink: #162538;
+  --color-muted: #4d5e72;
+  --color-line: #d8e0ea;
+  --color-signal: #ffaa56;
+  --color-signal-soft: #fff0e0;
+  --color-signal-ink: #823d0a;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer base {
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --color-canvas: #111b28;
+    --color-surface: #1b293a;
+    --color-surround: #0a131e;
+    --color-ink: #edf3fa;
+    --color-muted: #b8c7d8;
+    --color-line: #405268;
+    --color-signal-soft: #392819;
+    --color-signal-ink: #ffc58e;
+    --color-error: #ffaaa2;
+  }
+
+  [data-map-theme='light'] {
+    color-scheme: light;
+    --color-canvas: #f3f6fa;
+    --color-surface: #ffffff;
+    --color-ink: #162538;
+    --color-muted: #4d5e72;
+    --color-line: #d8e0ea;
+    --color-signal-soft: #fff0e0;
+    --color-signal-ink: #823d0a;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

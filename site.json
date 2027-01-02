@@ -1,0 +1,10 @@
+{
+  "description": "Find industrial equipment maintenance services, submit technical support requests, and locate service centers on an interactive map.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
